@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Football Quiz</title>
+<style>
+  :root { --green:#167a45; --dark:#14251c; --muted:#65736b; --bg:#f2f7f3; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; padding:24px 14px; font-family:Arial,Helvetica,sans-serif; background:var(--bg); color:var(--dark); display:flex; justify-content:center; align-items:center; }
+  .card { width:min(100%,650px); background:white; border-radius:20px; padding:28px; box-shadow:0 10px 35px #163d2815; }
+  h1 { margin:0 0 8px; font-size:clamp(27px,5vw,36px); }
+  h2 { margin:0 0 12px; }
+  p { line-height:1.5; color:var(--muted); }
+  .eyebrow { color:var(--green); font-weight:700; text-transform:uppercase; letter-spacing:1.3px; font-size:12px; }
+  .levels { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:22px 0; }
+  button { font:inherit; cursor:pointer; }
+  .level { border:2px solid #dce8df; background:white; padding:15px 8px; border-radius:12px; font-weight:700; color:var(--dark); }
+  .level:hover,.level:focus { border-color:var(--green); background:#f1faf4; }
+  .primary { border:0; border-radius:12px; background:var(--green); color:white; padding:14px 20px; font-weight:700; width:100%; }
+  .primary:hover { background:#116638; }
+  .topline { display:flex; justify-content:space-between; gap:12px; align-items:center; margin-bottom:14px; color:var(--muted); font-size:14px; }
+  .track { height:8px; background:#e7eee9; border-radius:20px; overflow:hidden; margin-bottom:25px; }
+  .bar { height:100%; background:var(--green); width:0%; transition:width .2s; }
+  .question { font-size:22px; line-height:1.35; margin:0 0 20px; }
+  .answers { display:grid; gap:10px; }
+  .answer { text-align:left; padding:14px 15px; border:2px solid #e1e9e3; background:white; border-radius:12px; color:var(--dark); }
+  .answer:hover:not(:disabled) { border-color:var(--green); background:#f7fbf8; }
+  .answer:disabled { cursor:default; opacity:1; }
+  .answer.correct { border-color:#1b9655; background:#eaf8ef; }
+  .answer.wrong { border-color:#d65b5b; background:#fff0f0; }
+  .feedback { min-height:48px; margin:15px 0 8px; font-weight:700; line-height:1.4; }
+  .feedback.good { color:#167a45; } .feedback.bad { color:#b33d3d; }
+  .hidden { display:none; }
+  .result-score { font-size:54px; font-weight:800; color:var(--green); margin:8px 0; }
+  .small { font-size:13px; }
+  @media(max-width:420px) { .card{padding:22px 18px;} .levels{gap:6px;} .level{font-size:14px;} .question{font-size:20px;} }
+</style>
+</head>
+<body>
+<main class="card">
+  <section id="start">
+    <div class="eyebrow">The football challenge</div>
+    <h1>Football Quiz ⚽</h1>
+    <p>Choose your difficulty and answer 30 multiple-choice questions. Your questions are shuffled each time you start a new quiz.</p>
+    <div class="levels">
+      <button class="level" data-level="easy">Easy</button>
+      <button class="level" data-level="medium">Medium</button>
+      <button class="level" data-level="hard">Hard</button>
+    </div>
+    <p class="small">You’ll get your score out of 30 at the end. No time limit.</p>
+  </section>
+
+  <section id="quiz" class="hidden">
+    <div class="topline"><span id="difficultyLabel">Medium</span><span id="counter">Question 1 of 30</span></div>
+    <div class="track"><div class="bar" id="progress"></div></div>
+    <h2 class="question" id="questionText"></h2>
+    <div class="answers" id="answers"></div>
+    <div class="feedback" id="feedback" aria-live="polite"></div>
+    <button class="primary hidden" id="nextButton">Next question</button>
+  </section>
+
+  <section id="results" class="hidden">
+    <div class="eyebrow">Full time</div>
+    <h1>Quiz complete! ⚽</h1>
+    <div class="result-score" id="finalScore">0/30</div>
+    <h2 id="resultMessage"></h2>
+    <p id="resultDetail"></p>
+    <button class="primary" id="againButton">Play again</button>
+  </section>
+</main>
+<script>
+const banks = {
+easy: [
+["How many players does each team start with on the pitch in a standard match?",["9","10","11","12"],2,"A team normally starts with 11 players, including the goalkeeper."],
+["What is the name of the player allowed to use their hands inside their own penalty area?",["Striker","Goalkeeper","Centre-back","Winger"],1,"The goalkeeper can handle the ball inside their own penalty area, subject to the rules."],
+["How long is a standard football match, excluding added time?",["60 minutes","80 minutes","90 minutes","100 minutes"],2,"A standard match has two 45-minute halves."],
+["What colour card means a player is sent off?",["Yellow","Blue","Red","Green"],2,"A red card means the player is dismissed."],
+["What is it called when a player scores three goals in one match?",["A hat-trick","A clean sheet","A brace","An own goal"],0,"Three goals by one player in a match is a hat-trick."],
+["Which part of the body cannot normally be used to play the ball by an outfield player?",["Head","Chest","Foot","Hand or arm"],3,"Outfield players cannot deliberately handle the ball."],
+["What is awarded when the defending team last touches the ball before it crosses their own goal line, without a goal being scored?",["Corner kick","Throw-in","Goal kick","Penalty"],0,"The attacking team gets a corner kick."],
+["What is the name of the area where the goalkeeper can handle the ball?",["Centre circle","Penalty area","Technical area","Corner arc"],1,"The goalkeeper's own penalty area is where they may handle the ball."],
+["Which country won the men's FIFA World Cup in 2022?",["France","Brazil","Argentina","Germany"],2,"Argentina won the 2022 World Cup in Qatar."],
+["Which country is famous for the football club Barcelona?",["Italy","Spain","Portugal","Germany"],1,"FC Barcelona is based in Spain."],
+["What is the term for a pass that leads directly to a teammate scoring?",["Assist","Clearance","Save","Tackle"],0,"That pass is recorded as an assist."],
+["What happens after a player receives two yellow cards in the same match?",["Nothing","They get a red card","They get a penalty","The match ends"],1,"Two cautions in one match result in a red card."],
+["Which position usually plays closest to the opponent's goal?",["Goalkeeper","Defender","Striker","Full-back"],2,"Strikers are usually among the most advanced players."],
+["What is the name of the official who enforces the rules during a match?",["Manager","Referee","Captain","Commentator"],1,"The referee oversees the match and applies the Laws of the Game."],
+["What is a clean sheet?",["Scoring five goals","Not conceding a goal","Winning on penalties","A match with no fouls"],1,"A team keeps a clean sheet when it does not concede."],
+["Which country does the Premier League belong to?",["England","France","Brazil","Netherlands"],0,"The Premier League is the top division of English men's football."],
+["What is the restart called when the ball goes out over the touchline?",["Corner","Throw-in","Free kick","Kick-off"],1,"Play restarts with a throw-in."],
+["How many points does a team usually get for a league win?",["1","2","3","4"],2,"A league win is worth three points in most competitions."],
+["What is the central area of the pitch called?",["Penalty spot","Centre circle","Goal area","Corner arc"],1,"The centre circle surrounds the centre spot."],
+["Which player is allowed to captain a team?",["Only the goalkeeper","Only a defender","Any player chosen by the team","Only the striker"],2,"A team can choose any player as captain."],
+["What is it called when a player scores in their own team's goal?",["Header","Own goal","Volley","Tap-in"],1,"An own goal is credited when a player puts the ball into their own team's goal."],
+["What shape is a standard football?",["Cube","Oval","Sphere","Pyramid"],2,"A football is spherical."],
+["What is the kick from the centre spot to begin a half called?",["Goal kick","Kick-off","Corner kick","Free kick"],1,"Each half and extra time period begins with a kick-off."],
+["Which position mainly tries to stop the opposition scoring?",["Defender","Striker","Winger","Forward"],0,"Defenders focus on protecting their goal."],
+["What does VAR stand for?",["Video Assistant Referee","Very Accurate Replay","Verified Action Review","Video Attack Rule"],0,"VAR stands for Video Assistant Referee."],
+["Which tournament is contested by national teams from Europe?",["Copa América","UEFA European Championship","AFC Asian Cup","Africa Cup of Nations"],1,"The UEFA European Championship is a competition for European national teams."],
+["What is the name of the area just outside the goal?",["Penalty area","Centre circle","Halfway line","Technical area"],0,"The penalty area is the large marked box in front of each goal."],
+["How many halves are there in a standard match?",["One","Two","Three","Four"],1,"A standard match is played in two halves."],
+["What is a goalkeeper's main job?",["Take every corner","Stop the other team scoring","Choose the referee","Call substitutions"],1,"The goalkeeper's main role is to prevent goals."],
+["What is awarded for a foul that stops play?",["A free kick or penalty, depending on where it happened","A throw-in every time","A corner every time","A goal"],0,"The restart depends on the type and location of the offence."],
+["Which country won the women's FIFA World Cup in 2023?",["USA","England","Spain","Sweden"],2,"Spain won the 2023 Women's World Cup."],
+["What is the name of the line that divides the pitch into two halves?",["Goal line","Touchline","Halfway line","Penalty line"],2,"The halfway line divides the pitch into two halves."],
+["What does a substitute do?",["Replaces a player on the pitch","Checks the goal nets","Keeps the match clock","Takes every free kick"],0,"A substitute comes on to replace a player."],
+["What is the area at each end of the pitch where goals are scored?",["Dugout","Goal","Centre circle","Technical area"],1,"The goal is at each end of the pitch."],
+["What is the term for a shot taken with the head?",["Header","Volley","Chip","Cross"],0,"A header is a shot or pass played with the head."]
+],
+medium: [
+["Which club has won the most UEFA Champions League titles?",["AC Milan","Liverpool","Real Madrid","Bayern Munich"],2,"Real Madrid have won the competition more times than any other club."],
+["Which country hosted the 2014 men's FIFA World Cup?",["South Africa","Brazil","Russia","Germany"],1,"Brazil hosted the 2014 tournament."],
+["What is the minimum number of players a team must generally have to continue a match?",["5","7","8","9"],1,"A match may not continue if a team has fewer than seven players."],
+["Which team won the first Premier League season in 1992–93?",["Arsenal","Blackburn Rovers","Manchester United","Liverpool"],2,"Manchester United won the inaugural Premier League season."],
+["What is the name of the award given to the top scorer in the Premier League season?",["Golden Glove","Golden Boot","Player Shield","Silver Ball"],1,"The Premier League Golden Boot recognises the leading scorer."],
+["Which country won UEFA Euro 2020, played in 2021?",["England","Italy","France","Portugal"],1,"Italy beat England in the final."],
+["What is the offside offence judged at the moment of?",["The ball being kicked or touched by a teammate","The striker receiving the ball","The goalkeeper moving","The referee blowing the whistle"],0,"Position is assessed when a teammate plays or touches the ball."],
+["Which club plays its home matches at Anfield?",["Everton","Manchester City","Liverpool","Chelsea"],2,"Anfield is Liverpool's home stadium."],
+["Which nation has won the most men's FIFA World Cups?",["Germany","Italy","Argentina","Brazil"],3,"Brazil have won the men's World Cup five times."],
+["How far is the penalty spot from the goal line?",["9 metres","10 metres","11 metres","12 metres"],2,"The penalty spot is 11 metres (12 yards) from the goal line."],
+["Which manager led Leicester City to the 2015–16 Premier League title?",["José Mourinho","Claudio Ranieri","Pep Guardiola","Arsène Wenger"],1,"Claudio Ranieri managed Leicester during their remarkable title-winning season."],
+["Which club is nicknamed 'The Gunners'?",["Tottenham Hotspur","Arsenal","Newcastle United","West Ham United"],1,"The Gunners is Arsenal's nickname."],
+["What is the maximum number of substitutions permitted in many modern top-level competitions, subject to competition rules?",["3","4","5","6"],2,"Many competitions allow up to five substitutions, though rules can vary."],
+["Which country won the 2018 men's FIFA World Cup?",["Croatia","France","Belgium","Argentina"],1,"France beat Croatia in the 2018 final."],
+["Which stadium is the traditional home of the England national team?",["Old Trafford","Wembley Stadium","Emirates Stadium","St James' Park"],1,"England play major home matches at Wembley."],
+["What is a 'brace' in football?",["Two goals by one player in a match","A goalkeeper save","Two yellow cards","A pass across the pitch"],0,"A brace means a player has scored twice."],
+["Which club won the 2022–23 UEFA Champions League?",["Inter Milan","Manchester City","Real Madrid","Paris Saint-Germain"],1,"Manchester City won their first Champions League title in 2023."],
+["Which country does the club Ajax come from?",["Belgium","Germany","Netherlands","Denmark"],2,"Ajax are based in Amsterdam, Netherlands."],
+["What is the name of the annual award voted for by the world's national-team captains, coaches, journalists and fans, presented by FIFA?",["The Best FIFA Men's Player","Golden Boot","Ballon d'Or only","Puskás Cup"],0,"The Best FIFA Football Awards include The Best FIFA Men's Player."],
+["Which team did England beat in the 1966 World Cup final?",["Brazil","West Germany","Argentina","Portugal"],1,"England beat West Germany in the final."],
+["What is the technical area mainly used for?",["Fans to stand","Coaches and team officials","The fourth official's office","Substitutes to warm up on the pitch"],1,"The technical area is where team officials give instructions."],
+["Which club's home ground is the Etihad Stadium?",["Manchester United","Manchester City","Leeds United","Aston Villa"],1,"Manchester City play at the Etihad Stadium."],
+["Which nation won the 2019 FIFA Women's World Cup?",["Netherlands","Germany","United States","Japan"],2,"The United States won the 2019 tournament."],
+["What is the name of the European club competition below the Champions League?",["UEFA Europa League","FA Cup","Copa del Rey","Community Shield"],0,"The UEFA Europa League is a major European club competition."],
+["What does 'playing a high line' usually mean?",["Defenders position themselves far up the pitch","The goalkeeper stands on the goal line","The team plays only long balls","The striker stays in their own half"],0,"A high defensive line means the defenders hold an advanced position."],
+["Which club is associated with the nickname 'The Old Lady'?",["Juventus","Napoli","Roma","Inter Milan"],0,"Juventus are commonly known as 'La Vecchia Signora'."],
+["How many teams competed in the 2022 men's FIFA World Cup?",["24","28","32","36"],2,"The 2022 tournament featured 32 teams."],
+["Which player won the Golden Ball as the best player at the 2022 men's World Cup?",["Kylian Mbappé","Lionel Messi","Luka Modrić","Antoine Griezmann"],1,"Lionel Messi received the Golden Ball."],
+["Which competition is commonly known as the FA Cup?",["England's main knockout cup competition","A European national-team tournament","The English league title","A pre-season friendly tournament"],0,"The FA Cup is an English knockout cup competition."],
+["Which club is based at Stamford Bridge?",["Chelsea","Fulham","Arsenal","Crystal Palace"],0,"Stamford Bridge is Chelsea's home ground."],
+["What is a 'nutmeg' in football?",["A pass or dribble through an opponent's legs","A powerful long shot","A backheel cross","A goalkeeper's punch"],0,"A nutmeg sends the ball through an opponent's legs."],
+["Which nation won the 2024 men's UEFA European Championship?",["England","France","Spain","Germany"],2,"Spain won Euro 2024."],
+["What is the role of the assistant referee on the touchline?",["Make every substitution decision","Assist with decisions such as offside and whether the ball is out","Coach the goalkeeper","Operate VAR in every match"],1,"Assistant referees help the referee with touchline decisions, including offside."],
+["Which club won the 2023–24 Premier League title?",["Arsenal","Liverpool","Manchester City","Aston Villa"],2,"Manchester City won the 2023–24 Premier League."],
+["What is a 'derby' in football?",["A match between local or regional rivals","A match played in the rain","A cup final","A match between national teams"],0,"A derby is a fixture between local or regional rivals."]
+],
+hard: [
+["Which club won the first ever European Cup in 1956?",["Barcelona","Real Madrid","AC Milan","Benfica"],1,"Real Madrid won the inaugural European Cup final in 1956."],
+["Who is the only goalkeeper to have won the Ballon d'Or?",["Gianluigi Buffon","Manuel Neuer","Lev Yashin","Iker Casillas"],2,"Lev Yashin won the Ballon d'Or in 1963."],
+["Which country won the inaugural FIFA Women's World Cup in 1991?",["Norway","Germany","United States","China"],2,"The United States won the first Women's World Cup in 1991."],
+["Which team did Nottingham Forest beat in the 1979 European Cup final?",["Hamburg","Malmö","Bayern Munich","Liverpool"],1,"Forest beat Malmö 1–0 in the 1979 final."],
+["Who scored the winning goal in the 2010 men's World Cup final?",["David Villa","Wesley Sneijder","Andrés Iniesta","Fernando Torres"],2,"Andrés Iniesta scored the extra-time winner for Spain."],
+["Which country hosted the first men's FIFA World Cup in 1930?",["Italy","Uruguay","France","Argentina"],1,"Uruguay hosted and won the first World Cup."],
+["Which club did Johan Cruyff manage when they won the 1992 European Cup?",["Ajax","Barcelona","Feyenoord","AC Milan"],1,"Cruyff managed Barcelona when they won in 1992."],
+["Which nation has reached the most men's World Cup finals?",["Germany","Brazil","Italy","Argentina"],0,"Germany have appeared in the most men's World Cup finals."],
+["Which player scored the fastest goal in Premier League history, in 2019?",["Sadio Mané","Shane Long","Jamie Vardy","Mohamed Salah"],1,"Shane Long scored after about 7.69 seconds for Southampton."],
+["Which club won the 2004 UEFA Champions League final?",["Monaco","Porto","AC Milan","Deportivo La Coruña"],1,"Porto beat Monaco in the final, managed by José Mourinho."],
+["Who was the first player to score in five different men's FIFA World Cups?",["Pelé","Cristiano Ronaldo","Lionel Messi","Miroslav Klose"],1,"Cristiano Ronaldo scored at five different men's World Cups."],
+["Which nation won the 1998 men's FIFA World Cup?",["Brazil","France","Italy","Croatia"],1,"France won their first men's World Cup in 1998."],
+["Which club is nicknamed 'Los Colchoneros'?",["Real Madrid","Atlético Madrid","Sevilla","Valencia"],1,"Los Colchoneros is a nickname for Atlético Madrid."],
+["In which year did the back-pass rule change come into effect, preventing goalkeepers from handling deliberate kicks from teammates?",["1986","1990","1992","1996"],2,"The back-pass rule change came into effect in 1992."],
+["Which player holds the record for the most goals in men's FIFA World Cup history?",["Pelé","Ronaldo Nazário","Miroslav Klose","Gerd Müller"],2,"Miroslav Klose scored 16 World Cup goals."],
+["Which team did Greece defeat in the final of UEFA Euro 2004?",["France","Portugal","Czech Republic","Netherlands"],1,"Greece beat hosts Portugal 1–0 in the final."],
+["Which English club was the first to win the European Cup?",["Liverpool","Manchester United","Nottingham Forest","Aston Villa"],1,"Manchester United became the first English winners in 1968."],
+["Who scored the famous 'Hand of God' goal at the 1986 World Cup?",["Diego Maradona","Gary Lineker","Michel Platini","Jorge Valdano"],0,"Diego Maradona scored it against England."],
+["Which country won the 2011 FIFA Women's World Cup?",["United States","Japan","Germany","Brazil"],1,"Japan won the 2011 final on penalties against the United States."],
+["Which club has won the most UEFA Europa League titles (including its UEFA Cup predecessor)?",["Liverpool","Sevilla","Juventus","Atlético Madrid"],1,"Sevilla have won the competition more times than any other club."],
+["Which player won the Golden Ball at the 2014 men's World Cup?",["Thomas Müller","James Rodríguez","Lionel Messi","Arjen Robben"],2,"Lionel Messi received the 2014 Golden Ball."],
+["Which team did Manchester United beat in the 1999 Champions League final?",["Bayern Munich","Juventus","Barcelona","Valencia"],0,"Manchester United famously came from behind to beat Bayern Munich."],
+["Who was the first African player to win the Ballon d'Or?",["Samuel Eto'o","George Weah","Didier Drogba","Yaya Touré"],1,"George Weah won the award in 1995."],
+["Which country did South Korea defeat to reach the semi-finals of the 2002 men's World Cup?",["Italy","Spain","Portugal","Germany"],1,"South Korea beat Spain on penalties in the quarter-final."],
+["Which club did Zinedine Zidane score his famous volley against in the 2002 Champions League final?",["Liverpool","Bayer Leverkusen","Valencia","Manchester United"],1,"Zidane's volley gave Real Madrid the lead against Bayer Leverkusen."],
+["Who holds the record for the most appearances in men's FIFA World Cup history?",["Lothar Matthäus","Lionel Messi","Miroslav Klose","Paolo Maldini"],1,"Lionel Messi holds the record for most World Cup match appearances."],
+["Which nation won the first UEFA European Championship in 1960?",["Soviet Union","Yugoslavia","Spain","France"],0,"The Soviet Union won the inaugural European Championship."],
+["Which club did Arsène Wenger manage before joining Arsenal?",["Monaco","Bordeaux","Nancy","Lyon"],0,"Wenger managed Monaco before becoming Arsenal manager."],
+["Which player scored the winning penalty for Italy in the 2006 World Cup final shootout?",["Andrea Pirlo","Fabio Grosso","Alessandro Del Piero","Marco Materazzi"],1,"Fabio Grosso scored Italy's decisive fifth penalty."],
+["Which country won the 2023 FIFA Women's World Cup?",["England","Sweden","Spain","Australia"],2,"Spain won the 2023 tournament."],
+["Which team did Chelsea beat in the 2012 Champions League final?",["Barcelona","Bayern Munich","Real Madrid","Borussia Dortmund"],1,"Chelsea beat Bayern Munich on penalties in Munich."],
+["Which player is known as 'The Divine Ponytail'?",["Francesco Totti","Roberto Baggio","Andrea Pirlo","Paolo Rossi"],1,"Roberto Baggio was widely known by that nickname."],
+["Which nation won the 1974 men's World Cup?",["Netherlands","West Germany","Brazil","Poland"],1,"West Germany beat the Netherlands in the final."],
+["Who scored the only goal in the 1994 men's World Cup final during the match itself?",["Romário","Bebeto","No goals were scored","Roberto Baggio"],2,"The final between Brazil and Italy finished 0–0 before Brazil won on penalties."],
+["Which club won the 2020–21 UEFA Champions League?",["Manchester City","Chelsea","Paris Saint-Germain","Real Madrid"],1,"Chelsea beat Manchester City in the final."]
+]
+};
+
+const start = document.getElementById('start');
+const quiz = document.getElementById('quiz');
+const results = document.getElementById('results');
+let questions = [], index = 0, score = 0, answered = false, level = '';
+
+function shuffle(array) {
+  const copy = [...array];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+function begin(selectedLevel) {
+  level = selectedLevel;
+  questions = shuffle(banks[level]).slice(0, 30);
+  index = 0; score = 0;
+  start.classList.add('hidden'); results.classList.add('hidden'); quiz.classList.remove('hidden');
+  document.getElementById('difficultyLabel').textContent = level[0].toUpperCase() + level.slice(1) + ' difficulty';
+  showQuestion();
+}
+function showQuestion() {
+  answered = false;
+  const q = questions[index];
+  document.getElementById('counter').textContent = `Question ${index + 1} of 30`;
+  document.getElementById('progress').style.width = `${(index / 30) * 100}%`;
+  document.getElementById('questionText').textContent = q[0];
+  const box = document.getElementById('answers');
+  box.innerHTML = '';
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = 'feedback';
+  document.getElementById('nextButton').classList.add('hidden');
+  const labels = ['A','B','C','D'];
+  q[1].forEach((choice, i) => {
+    const button = document.createElement('button');
+    button.className = 'answer';
+    button.textContent = `${labels[i]}. ${choice}`;
+    button.addEventListener('click', () => choose(i));
+    box.appendChild(button);
+  });
+}
+function choose(choiceIndex) {
+  if (answered) return;
+  answered = true;
+  const q = questions[index];
+  const buttons = [...document.querySelectorAll('.answer')];
+  buttons.forEach((button, i) => {
+    button.disabled = true;
+    if (i === q[2]) button.classList.add('correct');
+    if (i === choiceIndex && i !== q[2]) button.classList.add('wrong');
+  });
+  const feedback = document.getElementById('feedback');
+  if (choiceIndex === q[2]) {
+    score++;
+    feedback.textContent = `Correct! ${q[3]}`;
+    feedback.classList.add('good');
+  } else {
+    feedback.textContent = `Not quite. ${q[3]}`;
+    feedback.classList.add('bad');
+  }
+  const next = document.getElementById('nextButton');
+  next.textContent = index === 29 ? 'See my score' : 'Next question';
+  next.classList.remove('hidden');
+}
+function finish() {
+  quiz.classList.add('hidden'); results.classList.remove('hidden');
+  document.getElementById('progress').style.width = '100%';
+  document.getElementById('finalScore').textContent = `${score}/30`;
+  const percent = score / 30;
+  let message = percent >= .9 ? 'Outstanding football knowledge!' :
+                percent >= .7 ? 'Great work!' :
+                percent >= .5 ? 'Good effort!' :
+                percent >= .3 ? 'Keep practising!' : 'A good start — try another round!';
+  document.getElementById('resultMessage').textContent = message;
+  document.getElementById('resultDetail').textContent = `You got ${score} out of 30 correct (${Math.round(percent * 100)}%). Difficulty: ${level}.`;
+}
+document.querySelectorAll('.level').forEach(button => button.addEventListener('click', () => begin(button.dataset.level)));
+document.getElementById('nextButton').addEventListener('click', () => {
+  if (index === 29) finish();
+  else { index++; showQuestion(); }
+});
+document.getElementById('againButton').addEventListener('click', () => {
+  results.classList.add('hidden'); start.classList.remove('hidden');
+});
+</script>
+</body>
+</html>
